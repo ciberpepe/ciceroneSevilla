@@ -493,8 +493,8 @@ function App() {
   };
 
   const mensajeDeError = (error) => {
-    // Cuota agotada o demasiadas peticiones seguidas: el remedio es esperar.
-    if (error.status === 429) {
+    // Cuota agotada, saturado o demasiadas peticiones seguidas: el remedio es esperar.
+    if (error.status === 429 || error.motivo === 'saturado') {
       return {
         titulo: 'El Cronista está ocupado',
         mensaje: 'El Cronista está ocupado, espera unos segundos.',
@@ -557,6 +557,7 @@ function App() {
         const detalle = await respuesta.json().catch(() => ({}));
         const fallo = new Error(detalle?.error || 'Error del servidor');
         fallo.status = respuesta.status;
+        fallo.motivo = detalle?.motivo;
         throw fallo;
       }
 
@@ -602,9 +603,16 @@ function App() {
       });
 
       if (!respuesta.ok) {
-        const detalle = await respuesta.text().catch(() => '');
-        const fallo = new Error(`HTTP ${respuesta.status} ${detalle.slice(0, 200)}`);
+        const crudo = await respuesta.text().catch(() => '');
+        let detalle = null;
+        try {
+          detalle = JSON.parse(crudo);
+        } catch {
+          // El servidor no siempre responde JSON (p. ej. un 502 del proxy).
+        }
+        const fallo = new Error(detalle?.error || `HTTP ${respuesta.status} ${crudo.slice(0, 200)}`);
         fallo.status = respuesta.status;
+        fallo.motivo = detalle?.motivo;
         throw fallo;
       }
 
@@ -619,7 +627,7 @@ function App() {
     } catch (error) {
       console.error('Audio de la parada falló:', error);
       setAvisoPoi(
-        error.status === 429
+        error.status === 429 || error.motivo === 'saturado'
           ? 'El Cronista está ocupado, espera unos segundos.'
           : `No he podido leer "${poi.nombre}". ${error.message}`
       );

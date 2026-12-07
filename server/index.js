@@ -56,7 +56,7 @@ const SERVICIOS = {
   gemini: { modelo: 'gemini-3.5-flash-lite', respaldo: 'gemini-3.1-flash-lite' },
 };
 
-const MODELO = SERVICIOS.gemini.modelo;
+const MODELO = (process.env.GEMINI_MODEL || SERVICIOS.gemini.modelo).trim();
 
 const SYSTEM_PROMPT = `
 Eres el Cronista de Sevilla: guía local experto, riguroso y cercano, que escribe en español de España para alguien que visita la ciudad.
@@ -138,41 +138,145 @@ const CLAVE = (process.env.GEMINI_API_KEY || '').trim();
 // la primera llamada. Aun así, sin clave ni lo creamos para no golpear la API.
 const ai = CLAVE && CLAVE !== PLACEHOLDER ? new GoogleGenAI({ apiKey: CLAVE }) : null;
 
-// Gemini responde 503/429 cuando está saturado ("high demand"). Además de
-// reintentar, si el modelo principal sigue sin responder probamos el de respaldo:
-// es la diferencia entre "no hay crónica" y una crónica un poco distinta.
-const ESTADOS_TRANSITORIOS = new Set([429, 500, 502, 503, 504]);
-const INTENTOS_POR_MODELO = 2;
+// Gemini responde 503 "high demand" de forma intermitente y a veces durante
+// varios segundos seguidos. Dos intentos con 0,7 s de espera no cubren esos
+// picos, y el respaldo era otro modelo lite igual de saturado. Ahora:
+//   - alternamos varios modelos (los lite primero; uno grande como último recurso)
+//   - esperamos con retroceso exponencial y jitter, respetando Retry-After
+//   - limitamos las llamadas simultáneas para no provocar 429 en ráfaga
+// La cadena se puede cambiar sin tocar código con GEMINI_MODELS="m1,m2,m3".
+const MODELOS_GEMINI = (() => {
+  const desdeEnv = (process.env.GEMINI_MODELS || '')
+    .split(',')
+    .map((modelo) => modelo.trim())
+    .filter(Boolean);
+  const cadena = desdeEnv.length
+    ? desdeEnv
+    : [MODELO, SERVICIOS.gemini.respaldo, 'gemini-3.5-flash'];
+  return cadena.filter((modelo, indice, todos) => modelo && todos.indexOf(modelo) === indice);
+})();
+
+// Tres rondas alternando los modelos ligeros y, al final, el modelo grande.
+// Los 503 son aleatorios (~8% por llamada), así que varios intentos rápidos
+// salen antes que esperar mucho entre dos intentos.
+const PLAN_INTENTOS = (() => {
+  const ligeros = MODELOS_GEMINI.length > 1 ? MODELOS_GEMINI.slice(0, -1) : MODELOS_GEMINI;
+  const ultimo = MODELOS_GEMINI[MODELOS_GEMINI.length - 1];
+  const plan = [];
+  for (let ronda = 0; ronda < 3; ronda += 1) {
+    for (const modelo of ligeros) plan.push(modelo);
+  }
+  if (MODELOS_GEMINI.length > 1) plan.push(ultimo);
+  if (plan.length < 2) plan.push(plan[0]);
+  return plan;
+})();
+
+// 4 (DEADLINE_EXCEEDED) y 20 (ABORTED) son cómo el SDK presenta un timeout.
+const ESTADOS_TRANSITORIOS = new Set([4, 20, 408, 429, 500, 502, 503, 504]);
+// Tope de tiempo para no acercarnos al límite de respuesta de Render (100 s).
+const PRESUPUESTO_MS = Number(process.env.GEMINI_PRESUPUESTO_MS) || 55000;
+
+const MAX_CONCURRENTES = 2;
+let enCurso = 0;
+const colaTurnos = [];
+
+async function conTurno(tarea) {
+  if (enCurso >= MAX_CONCURRENTES) {
+    await new Promise((turno) => colaTurnos.push(turno));
+  }
+  enCurso += 1;
+  try {
+    return await tarea();
+  } finally {
+    enCurso -= 1;
+    const siguiente = colaTurnos.shift();
+    if (siguiente) siguiente();
+  }
+}
+
+function esperaTrasFallo(error, intento) {
+  const cabeceras = error?.response?.headers || error?.headers;
+  const retryAfter =
+    typeof cabeceras?.get === 'function'
+      ? cabeceras.get('retry-after')
+      : cabeceras?.['retry-after'];
+  const segundos = Number(retryAfter);
+  if (Number.isFinite(segundos) && segundos > 0) {
+    return Math.min(segundos * 1000, 15000);
+  }
+
+  const base = Math.min(500 * 2 ** (intento - 1), 3000);
+  // Jitter ±30% para que varios clientes no reintenten al unísono.
+  return Math.round(base * (0.7 + Math.random() * 0.6));
+}
 
 async function generarConReintentos(peticion) {
-  const modelos = [peticion.model, SERVICIOS.gemini.respaldo].filter(Boolean);
+  const arranque = Date.now();
   let ultimoError = null;
 
-  for (const modelo of modelos) {
-    for (let intento = 1; intento <= INTENTOS_POR_MODELO; intento += 1) {
-      try {
-        return await ai.models.generateContent({ ...peticion, model: modelo });
-      } catch (error) {
-        ultimoError = error;
-        const estado = Number(error?.status ?? error?.code ?? 0);
+  for (let intento = 1; intento <= PLAN_INTENTOS.length; intento += 1) {
+    const modelo = PLAN_INTENTOS[intento - 1];
+    const restante = PRESUPUESTO_MS - (Date.now() - arranque);
+    if (intento > 1 && restante < 8000) break;
 
-        if (!ESTADOS_TRANSITORIOS.has(estado)) throw error;
+    // El SDK no trae timeout por defecto: una llamada colgada acabaría en un
+    // 504 del proxy de Render. Cada intento se acota a lo que queda de presupuesto
+    // (el modelo grande, más lento, tiene un margen mayor).
+    const esUltimoRecurso =
+      MODELOS_GEMINI.length > 1 && modelo === MODELOS_GEMINI[MODELOS_GEMINI.length - 1];
+    const tope = esUltimoRecurso ? 40000 : 18000;
+    const timeout = Math.max(8000, Math.min(restante, tope));
 
-        if (intento === INTENTOS_POR_MODELO) {
-          console.warn(`[cronista] ${modelo} sin respuesta (${estado}), pruebo el de respaldo`);
-          break;
-        }
+    try {
+      const respuesta = await conTurno(() =>
+        ai.models.generateContent({
+          ...peticion,
+          model: modelo,
+          config: { ...peticion.config, httpOptions: { timeout } },
+        })
+      );
+      console.log(
+        `[cronista] ok ${modelo} en ${Date.now() - arranque} ms (intento ${intento}/${PLAN_INTENTOS.length})`
+      );
+      return respuesta;
+    } catch (error) {
+      ultimoError = error;
+      const estado = Number(error?.status ?? error?.code ?? 0);
+      const esTimeout = estado === 0 && /timeout|abort/i.test(String(error?.name || ''));
 
-        const espera = 700 * intento;
-        console.warn(
-          `[cronista] ${estado} con ${modelo}, intento ${intento}/${INTENTOS_POR_MODELO}: reintento en ${espera} ms`
-        );
-        await new Promise((listo) => setTimeout(listo, espera));
+      if (!ESTADOS_TRANSITORIOS.has(estado) && !esTimeout) throw error;
+
+      const espera = esperaTrasFallo(error, intento);
+      if (
+        intento === PLAN_INTENTOS.length ||
+        Date.now() - arranque + espera >= PRESUPUESTO_MS
+      ) {
+        break;
       }
+
+      console.warn(
+        `[cronista] ${modelo} ${esTimeout ? 'timeout' : estado} (intento ${intento}/${PLAN_INTENTOS.length}); reintento en ${espera} ms`
+      );
+      await new Promise((listo) => setTimeout(listo, espera));
     }
   }
 
   throw ultimoError;
+}
+
+// Varias pestañas pidiendo el mismo monumento comparten una única llamada a
+// Gemini: menos cuota, menos 429 y la misma respuesta para todos.
+const fichasEnVuelo = new Map();
+
+function generarFicha(peticion, clave) {
+  if (!clave) return generarConReintentos(peticion);
+
+  const pendiente = fichasEnVuelo.get(clave);
+  if (pendiente) return pendiente;
+
+  const promesa = generarConReintentos(peticion).finally(() => fichasEnVuelo.delete(clave));
+  fichasEnVuelo.set(clave, promesa);
+  return promesa;
 }
 
 const app = express();
@@ -708,12 +812,8 @@ async function obtenerContextoDocumental(termino, hito = null) {
   const guardado = leerCache(clave);
   if (guardado !== null) return guardado;
 
-  const [iaph, wiki, wikidata] = await Promise.allSettled([
-    contextoIaph(termino),
-    contextoWikipedia(termino),
-    contextoWikidata(termino),
-  ]);
-
+  // Una sola tanda de consultas: antes se lanzaba esta misma tanda dos veces
+  // (la primera se descartaba), duplicando latencia y peticiones externas.
   let bloqueIaph = '';
   let bloqueWiki = null;
   let bloqueWikidata = '';
@@ -934,7 +1034,7 @@ app.post('/api/cronica', async (req, res) => {
     respuesta?.candidates?.[0]?.finishReason === FinishReason.MAX_TOKENS;
 
   try {
-    let respuesta = await generarConReintentos(peticion);
+    let respuesta = await generarFicha(peticion, claveCache);
 
     // Si el JSON se queda sin tokens, un segundo intento pidiendo síntesis.
     // Antes se devolvía 502 a la primera; ahora se intenta cerrar la ficha.
@@ -949,7 +1049,10 @@ app.post('/api/cronica', async (req, res) => {
           },
         ],
       };
-      respuesta = await generarConReintentos(sintetizar);
+      respuesta = await generarFicha(
+        sintetizar,
+        claveCache ? `${claveCache}:sintesis` : null
+      );
     }
 
     if (truncada(respuesta)) {
@@ -990,11 +1093,28 @@ app.post('/api/cronica', async (req, res) => {
     const estado = Number(error?.status ?? error?.code ?? 0);
     console.error('[cronista] error', estado || '?', error?.message || error);
 
-    // 429 y 503 significan lo mismo para el usuario: el servicio está saturado.
-    if (estado === 429 || estado === 503) {
-      return res
-        .status(429)
-        .json({ error: 'El Cronista está ocupado, espera unos segundos.' });
+    // 429 = cuota/ritmo; 503, 504, 4/20 (timeout) = Gemini sin capacidad. El
+    // usuario debe esperar en ambos casos, pero el status correcto permite a un
+    // proxy o al navegador reintentar con sentido (Retry-After).
+    const esTimeout =
+      estado === 4 ||
+      estado === 20 ||
+      (estado === 0 && /timeout|abort|deadline/i.test(String(error?.message || error?.name || '')));
+
+    if (estado === 429) {
+      res.set('Retry-After', '5');
+      return res.status(429).json({
+        error: 'El Cronista está ocupado, espera unos segundos.',
+        motivo: 'cuota',
+      });
+    }
+
+    if (estado === 503 || estado === 504 || esTimeout) {
+      res.set('Retry-After', '8');
+      return res.status(503).json({
+        error: 'El Cronista está ocupado, espera unos segundos.',
+        motivo: 'saturado',
+      });
     }
 
     res.status(502).json({ error: 'El Cronista no ha podido responder. Inténtalo de nuevo.' });
@@ -1747,6 +1867,7 @@ app.get('/api/salud', (req, res) => {
   res.json({
     ok: true,
     modelo: ai ? MODELO : null,
+    modelos: ai ? MODELOS_GEMINI : null,
     sdk: 'genai',
     clave: ai ? 'configurada' : 'ausente',
     ors: orsListo() ? 'configurada' : 'ausente',
