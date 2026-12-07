@@ -1,0 +1,775 @@
+[
+  {
+    "id": "cat-sev-001",
+    "nombre_oficial": "Santa Iglesia Catedral de Santa María de la Sede",
+    "alias": [
+      "Catedral de Sevilla",
+      "La Catedral",
+      "Catedral",
+      "La Giralda",
+      "Giralda",
+      "Templo Metropolitano"
+    ],
+    "categoria": "Monumento",
+    "barrio": "Santa Cruz / Centro",
+    "coordenadas": [
+      37.3861,
+      -5.9925
+    ],
+    "fuente_oficial": {
+      "nombre": "Guía Digital del Patrimonio Cultural de Andalucía (IAPH)",
+      "url": "https://guiadigital.iaph.es/"
+    },
+    "resumen_corto": "Templo gótico levantado sobre la antigua mezquita mayor almohade; conserva el alminar (Giralda) y el Patio de los Naranjos.",
+    "etiquetas": [
+      "gótico",
+      "mezquita",
+      "giralda",
+      "catedral",
+      "centro"
+    ]
+  },
+  {
+    "id": "cat-sev-002",
+    "nombre_oficial": "Real Alcázar de Sevilla",
+    "alias": [
+      "Reales Alcázares",
+      "El Alcázar",
+      "Alcázar",
+      "Alcázar de Sevilla"
+    ],
+    "categoria": "Conjunto monumental",
+    "barrio": "Santa Cruz / Centro",
+    "coordenadas": [
+      37.3831,
+      -5.9905
+    ],
+    "fuente_oficial": {
+      "nombre": "Guía Digital del Patrimonio Cultural de Andalucía (IAPH)",
+      "url": "https://guiadigital.iaph.es/"
+    },
+    "resumen_corto": "Conjunto palatino con yeserías almohades, mudéjares y renacentistas, y jardines históricos.",
+    "etiquetas": [
+      "alcázar",
+      "mudéjar",
+      "palacio",
+      "jardines"
+    ]
+  },
+  {
+    "id": "cat-sev-003",
+    "nombre_oficial": "Archivo General de Indias",
+    "alias": [
+      "Archivo de Indias",
+      "La Lonja",
+      "Casa Lonja de Mercaderes"
+    ],
+    "categoria": "Monumento",
+    "barrio": "Santa Cruz / Centro",
+    "coordenadas": [
+      37.3842,
+      -5.9925
+    ],
+    "fuente_oficial": {
+      "nombre": "Guía Digital del Patrimonio Cultural de Andalucía (IAPH)",
+      "url": "https://guiadigital.iaph.es/"
+    },
+    "resumen_corto": "Antigua Casa Lonja de Mercaderes, sede desde 1785 de la documentación española sobre América.",
+    "etiquetas": [
+      "archivo",
+      "renacimiento",
+      "lonja",
+      "indias"
+    ]
+  },
+  {
+    "id": "cat-sev-004",
+    "nombre_oficial": "Plaza de España",
+    "alias": [
+      "Plaza de España de 1929",
+      "La Plaza de España",
+      "Plaza de España de Sevilla"
+    ],
+    "categoria": "Plaza",
+    "barrio": "Parque de María Luisa",
+    "coordenadas": [
+      37.3772,
+      -5.9869
+    ],
+    "fuente_oficial": {
+      "nombre": "Guía Digital del Patrimonio Cultural de Andalucía (IAPH)",
+      "url": "https://guiadigital.iaph.es/"
+    },
+    "resumen_corto": "Semicírculo regionalista de Aníbal González para la Exposición Iberoamericana de 1929, con 58 bancos de provincias.",
+    "etiquetas": [
+      "1929",
+      "exposición",
+      "regionalismo",
+      "aníbal gonzález"
+    ]
+  },
+  {
+    "id": "cat-sev-005",
+    "nombre_oficial": "Torre del Oro",
+    "alias": [
+      "La Torre del Oro",
+      "Torre del Oro de Sevilla"
+    ],
+    "categoria": "Monumento",
+    "barrio": "El Arenal",
+    "coordenadas": [
+      37.3825,
+      -5.9963
+    ],
+    "fuente_oficial": {
+      "nombre": "Guía Digital del Patrimonio Cultural de Andalucía (IAPH)",
+      "url": "https://guiadigital.iaph.es/"
+    },
+    "resumen_corto": "Torre albarrana almohade que cerraba el paso fluvial de la ciudad; hoy museo marítimo.",
+    "etiquetas": [
+      "almohade",
+      "torre",
+      "guadalquivir",
+      "río"
+    ]
+  },
+  {
+    "id": "cat-sev-006",
+    "nombre_oficial": "Plaza de Toros de la Real Maestranza",
+    "alias": [
+      "La Maestranza",
+      "Maestranza",
+      "Plaza de Toros de Sevilla",
+      "Real Maestranza"
+    ],
+    "categoria": "Monumento",
+    "barrio": "El Arenal",
+    "coordenadas": [
+      37.3846,
+      -5.9987
+    ],
+    "fuente_oficial": {
+      "nombre": "Guía Digital del Patrimonio Cultural de Andalucía (IAPH)",
+      "url": "https://guiadigital.iaph.es/"
+    },
+    "resumen_corto": "Plaza de toros barroca del siglo XVIII, una de las más antiguas de España.",
+    "etiquetas": [
+      "toros",
+      "barroco",
+      "arenal",
+      "maestranza"
+    ]
+  },
+  {
+    "id": "cat-sev-007",
+    "nombre_oficial": "Hospital de la Santa Caridad",
+    "alias": [
+      "Hospital de la Caridad",
+      "La Caridad",
+      "Hermandad de la Caridad"
+    ],
+    "categoria": "Monumento",
+    "barrio": "El Arenal",
+    "coordenadas": [
+      37.3832,
+      -5.9987
+    ],
+    "fuente_oficial": {
+      "nombre": "Guía Digital del Patrimonio Cultural de Andalucía (IAPH)",
+      "url": "https://guiadigital.iaph.es/"
+    },
+    "resumen_corto": "Iglesia barroca con el programa pictórico de Murillo y Valdés Leal para la hermandad de la Caridad.",
+    "etiquetas": [
+      "barroco",
+      "murillo",
+      "caridad",
+      "hospital"
+    ]
+  },
+  {
+    "id": "cat-sev-008",
+    "nombre_oficial": "Casa de Pilatos",
+    "alias": [
+      "Casa de Pilatos de Sevilla",
+      "Palacio de Pilatos",
+      "Pilatos"
+    ],
+    "categoria": "Palacio",
+    "barrio": "Santa Cruz / Centro",
+    "coordenadas": [
+      37.3892,
+      -5.9876
+    ],
+    "fuente_oficial": {
+      "nombre": "Guía Digital del Patrimonio Cultural de Andalucía (IAPH)",
+      "url": "https://guiadigital.iaph.es/"
+    },
+    "resumen_corto": "Palacio de los Enríquez de Ribera que mezcla gótico tardío, renacimiento y azulejo sevillano.",
+    "etiquetas": [
+      "palacio",
+      "renacimiento",
+      "azulejo",
+      "duques de alcalá"
+    ]
+  },
+  {
+    "id": "cat-sev-009",
+    "nombre_oficial": "Palacio de las Dueñas",
+    "alias": [
+      "Las Dueñas",
+      "Palacio de las Dueñas de Sevilla"
+    ],
+    "categoria": "Palacio",
+    "barrio": "San Gil / Centro",
+    "coordenadas": [
+      37.3936,
+      -5.9915
+    ],
+    "fuente_oficial": {
+      "nombre": "Guía Digital del Patrimonio Cultural de Andalucía (IAPH)",
+      "url": "https://guiadigital.iaph.es/"
+    },
+    "resumen_corto": "Casa palacio de los duques de Alba, con patios, azulejos y jardines históricos.",
+    "etiquetas": [
+      "palacio",
+      "alba",
+      "patio",
+      "centro"
+    ]
+  },
+  {
+    "id": "cat-sev-010",
+    "nombre_oficial": "Metropol Parasol",
+    "alias": [
+      "Las Setas",
+      "Setas de Sevilla",
+      "Metropol Parasol de la Encarnación"
+    ],
+    "categoria": "Monumento contemporáneo",
+    "barrio": "Encarnación / Centro",
+    "coordenadas": [
+      37.3931,
+      -5.9924
+    ],
+    "fuente_oficial": {
+      "nombre": "Guía Digital del Patrimonio Cultural de Andalucía (IAPH)",
+      "url": "https://guiadigital.iaph.es/"
+    },
+    "resumen_corto": "Estructura de madera de Jürgen Mayer sobre el mercado de la Encarnación, con mirador y Antiquarium.",
+    "etiquetas": [
+      "setas",
+      "contemporáneo",
+      "mirador",
+      "mercado"
+    ]
+  },
+  {
+    "id": "cat-sev-011",
+    "nombre_oficial": "Basílica de la Macarena",
+    "alias": [
+      "La Macarena",
+      "Basílica de Santa María de la Esperanza Macarena",
+      "Macarena"
+    ],
+    "categoria": "Iglesia",
+    "barrio": "Macarena",
+    "coordenadas": [
+      37.4027,
+      -5.9893
+    ],
+    "fuente_oficial": {
+      "nombre": "Guía Digital del Patrimonio Cultural de Andalucía (IAPH)",
+      "url": "https://guiadigital.iaph.es/"
+    },
+    "resumen_corto": "Basílica de la Esperanza Macarena, sede de una de las hermandades más populares de la ciudad.",
+    "etiquetas": [
+      "macarena",
+      "hermandad",
+      "iglesia",
+      "esperanza"
+    ]
+  },
+  {
+    "id": "cat-sev-012",
+    "nombre_oficial": "Hospital de los Venerables Sacerdotes",
+    "alias": [
+      "Los Venerables",
+      "Hospital de los Venerables",
+      "Venerables"
+    ],
+    "categoria": "Monumento",
+    "barrio": "Santa Cruz / Centro",
+    "coordenadas": [
+      37.3862,
+      -5.9905
+    ],
+    "fuente_oficial": {
+      "nombre": "Guía Digital del Patrimonio Cultural de Andalucía (IAPH)",
+      "url": "https://guiadigital.iaph.es/"
+    },
+    "resumen_corto": "Conjunto barroco de Leonardo de Figueroa, con patio porticado e iglesia pintada por Valdés Leal.",
+    "etiquetas": [
+      "barroco",
+      "figueroa",
+      "patio",
+      "velázquez"
+    ]
+  },
+  {
+    "id": "cat-sev-013",
+    "nombre_oficial": "Iglesia Colegial del Divino Salvador",
+    "alias": [
+      "El Salvador",
+      "Iglesia del Salvador",
+      "Colegial del Salvador"
+    ],
+    "categoria": "Iglesia",
+    "barrio": "Centro",
+    "coordenadas": [
+      37.3906,
+      -5.9931
+    ],
+    "fuente_oficial": {
+      "nombre": "Guía Digital del Patrimonio Cultural de Andalucía (IAPH)",
+      "url": "https://guiadigital.iaph.es/"
+    },
+    "resumen_corto": "Segunda iglesia de la ciudad por importancia, levantada sobre la mezquita mayor almohade.",
+    "etiquetas": [
+      "iglesia",
+      "barroco",
+      "centro",
+      "salvador"
+    ]
+  },
+  {
+    "id": "cat-sev-014",
+    "nombre_oficial": "Real Fábrica de Tabacos",
+    "alias": [
+      "Fábrica de Tabacos",
+      "Universidad de Sevilla",
+      "La Fábrica",
+      "Rectorado"
+    ],
+    "categoria": "Monumento",
+    "barrio": "San Fernando / Centro",
+    "coordenadas": [
+      37.3809,
+      -5.9913
+    ],
+    "fuente_oficial": {
+      "nombre": "Guía Digital del Patrimonio Cultural de Andalucía (IAPH)",
+      "url": "https://guiadigital.iaph.es/"
+    },
+    "resumen_corto": "Antigua fábrica de tabacos del siglo XVIII, hoy sede del Rectorado de la Universidad de Sevilla.",
+    "etiquetas": [
+      "tabacos",
+      "universidad",
+      "carmen",
+      "industria"
+    ]
+  },
+  {
+    "id": "cat-sev-015",
+    "nombre_oficial": "Real Casa de la Moneda",
+    "alias": [
+      "Casa de la Moneda",
+      "La Moneda",
+      "Fábrica de Moneda"
+    ],
+    "categoria": "Monumento",
+    "barrio": "El Arenal",
+    "coordenadas": [
+      37.3833,
+      -5.9973
+    ],
+    "fuente_oficial": {
+      "nombre": "Guía Digital del Patrimonio Cultural de Andalucía (IAPH)",
+      "url": "https://guiadigital.iaph.es/"
+    },
+    "resumen_corto": "Casa de la moneda sevillana del siglo XVI, testimonio de la actividad americana de la ciudad.",
+    "etiquetas": [
+      "moneda",
+      "plata",
+      "indias",
+      "arenal"
+    ]
+  },
+  {
+    "id": "cat-sev-016",
+    "nombre_oficial": "Pabellón Mudéjar",
+    "alias": [
+      "Museo de Artes y Costumbres Populares",
+      "Pabellón Mudéjar de 1929",
+      "Museo de Artes y Costumbres"
+    ],
+    "categoria": "Monumento",
+    "barrio": "Parque de María Luisa",
+    "coordenadas": [
+      37.3778,
+      -5.9877
+    ],
+    "fuente_oficial": {
+      "nombre": "Guía Digital del Patrimonio Cultural de Andalucía (IAPH)",
+      "url": "https://guiadigital.iaph.es/"
+    },
+    "resumen_corto": "Pabellón de la Industria de 1919, hoy Museo de Artes y Costumbres Populares.",
+    "etiquetas": [
+      "1929",
+      "mudéjar",
+      "museo",
+      "pabellón"
+    ]
+  },
+  {
+    "id": "cat-sev-017",
+    "nombre_oficial": "Monasterio de Santa María de las Cuevas",
+    "alias": [
+      "La Cartuja",
+      "Cartuja de Sevilla",
+      "Centro Andaluz de Arte Contemporáneo",
+      "Monasterio de la Cartuja"
+    ],
+    "categoria": "Conjunto monumental",
+    "barrio": "Isla de la Cartuja",
+    "coordenadas": [
+      37.3975,
+      -6.0065
+    ],
+    "fuente_oficial": {
+      "nombre": "Guía Digital del Patrimonio Cultural de Andalucía (IAPH)",
+      "url": "https://guiadigital.iaph.es/"
+    },
+    "resumen_corto": "Cartuja del siglo XV convertida en fábrica de loza por Pickman y hoy sede del CAAC.",
+    "etiquetas": [
+      "cartuja",
+      "monasterio",
+      "pickman",
+      "arte contemporáneo"
+    ]
+  },
+  {
+    "id": "cat-sev-018",
+    "nombre_oficial": "Puente del Alamillo",
+    "alias": [
+      "Alamillo",
+      "Puente del Alamillo de Calatrava"
+    ],
+    "categoria": "Puente",
+    "barrio": "Isla de la Cartuja",
+    "coordenadas": [
+      37.417,
+      -5.998
+    ],
+    "fuente_oficial": {
+      "nombre": "Guía Digital del Patrimonio Cultural de Andalucía (IAPH)",
+      "url": "https://guiadigital.iaph.es/"
+    },
+    "resumen_corto": "Puente atirantado de Santiago Calatrava para la Exposición de 1992.",
+    "etiquetas": [
+      "puente",
+      "1992",
+      "calatrava",
+      "río"
+    ]
+  },
+  {
+    "id": "cat-sev-019",
+    "nombre_oficial": "Castillo de San Jorge",
+    "alias": [
+      "Castillo de San Jorge",
+      "Sede de la Inquisición",
+      "Mercado de Triana (castillo)"
+    ],
+    "categoria": "Monumento",
+    "barrio": "Triana",
+    "coordenadas": [
+      37.3853,
+      -6.0031
+    ],
+    "fuente_oficial": {
+      "nombre": "Guía Digital del Patrimonio Cultural de Andalucía (IAPH)",
+      "url": "https://guiadigital.iaph.es/"
+    },
+    "resumen_corto": "Sede del Santo Oficio entre 1481 y 1626, musealizada bajo el Mercado de Triana.",
+    "etiquetas": [
+      "inquisición",
+      "triana",
+      "castillo",
+      "mercado"
+    ]
+  },
+  {
+    "id": "cat-sev-020",
+    "nombre_oficial": "Mercado de Triana",
+    "alias": [
+      "Mercado de Triana",
+      "Mercado de Abastos de Triana"
+    ],
+    "categoria": "Mercado",
+    "barrio": "Triana",
+    "coordenadas": [
+      37.3852,
+      -6.0032
+    ],
+    "fuente_oficial": {
+      "nombre": "Guía Digital del Patrimonio Cultural de Andalucía (IAPH)",
+      "url": "https://guiadigital.iaph.es/"
+    },
+    "resumen_corto": "Mercado de abastos sobre el solar del castillo de San Jorge, con el yacimiento visitable.",
+    "etiquetas": [
+      "mercado",
+      "triana",
+      "abastos"
+    ]
+  },
+  {
+    "id": "cat-sev-021",
+    "nombre_oficial": "Iglesia de Santa Ana",
+    "alias": [
+      "Santa Ana",
+      "Iglesia de Santa Ana de Triana"
+    ],
+    "categoria": "Iglesia",
+    "barrio": "Triana",
+    "coordenadas": [
+      37.3845,
+      -6.004
+    ],
+    "fuente_oficial": {
+      "nombre": "Guía Digital del Patrimonio Cultural de Andalucía (IAPH)",
+      "url": "https://guiadigital.iaph.es/"
+    },
+    "resumen_corto": "Iglesia gótico-mudéjar del siglo XIII, la más antigua de Triana.",
+    "etiquetas": [
+      "triana",
+      "gótico",
+      "mudéjar",
+      "iglesia"
+    ]
+  },
+  {
+    "id": "cat-sev-022",
+    "nombre_oficial": "Puente de Isabel II",
+    "alias": [
+      "Puente de Triana",
+      "Puente de Isabel II",
+      "Puente viejo de Triana"
+    ],
+    "categoria": "Puente",
+    "barrio": "Triana",
+    "coordenadas": [
+      37.3857,
+      -6.0035
+    ],
+    "fuente_oficial": {
+      "nombre": "Guía Digital del Patrimonio Cultural de Andalucía (IAPH)",
+      "url": "https://guiadigital.iaph.es/"
+    },
+    "resumen_corto": "Puente de hierro de 1852 que une Triana con el centro; sustituyó al puente de barcas.",
+    "etiquetas": [
+      "puente",
+      "triana",
+      "hierro",
+      "guadalquivir"
+    ]
+  },
+  {
+    "id": "cat-sev-023",
+    "nombre_oficial": "Calle Betis",
+    "alias": [
+      "Betis",
+      "Calle Betis de Triana"
+    ],
+    "categoria": "Calle",
+    "barrio": "Triana",
+    "coordenadas": [
+      37.383,
+      -6.0025
+    ],
+    "fuente_oficial": {
+      "nombre": "Catálogo de Protección del PGOU / Archivo Municipal de Sevilla",
+      "url": "https://icas.sevilla.org/espacios/sahp/departamentos/archivo-municipal"
+    },
+    "resumen_corto": "Paseo fluvial de Triana frente a la Torre del Oro, con casas de colores y retablos cerámicos.",
+    "etiquetas": [
+      "triana",
+      "río",
+      "paseo",
+      "calle"
+    ]
+  },
+  {
+    "id": "cat-sev-024",
+    "nombre_oficial": "Calle Sierpes",
+    "alias": [
+      "Sierpes",
+      "La Sierpes"
+    ],
+    "categoria": "Calle",
+    "barrio": "Centro",
+    "coordenadas": [
+      37.3915,
+      -5.9945
+    ],
+    "fuente_oficial": {
+      "nombre": "Catálogo de Protección del PGOU / Archivo Municipal de Sevilla",
+      "url": "https://icas.sevilla.org/espacios/sahp/departamentos/archivo-municipal"
+    },
+    "resumen_corto": "Calle comercial histórica del centro, citada desde el siglo XVI y escenario de leyendas locales.",
+    "etiquetas": [
+      "centro",
+      "compras",
+      "calle",
+      "leyendas"
+    ]
+  },
+  {
+    "id": "cat-sev-025",
+    "nombre_oficial": "Alameda de Hércules",
+    "alias": [
+      "La Alameda",
+      "Alameda"
+    ],
+    "categoria": "Plaza",
+    "barrio": "Alameda",
+    "coordenadas": [
+      37.3961,
+      -5.993
+    ],
+    "fuente_oficial": {
+      "nombre": "Catálogo de Protección del PGOU / Archivo Municipal de Sevilla",
+      "url": "https://icas.sevilla.org/espacios/sahp/departamentos/archivo-municipal"
+    },
+    "resumen_corto": "Paseo arbolado del siglo XVI con las columnas romanas de Hércules y Julio César.",
+    "etiquetas": [
+      "alameda",
+      "columnas",
+      "romano",
+      "plaza"
+    ]
+  },
+  {
+    "id": "cat-sev-026",
+    "nombre_oficial": "Plaza de Doña Elvira",
+    "alias": [
+      "Doña Elvira",
+      "Plaza de Doña Elvira de Santa Cruz"
+    ],
+    "categoria": "Plaza",
+    "barrio": "Santa Cruz / Centro",
+    "coordenadas": [
+      37.3857,
+      -5.9905
+    ],
+    "fuente_oficial": {
+      "nombre": "Catálogo de Protección del PGOU / Archivo Municipal de Sevilla",
+      "url": "https://icas.sevilla.org/espacios/sahp/departamentos/archivo-municipal"
+    },
+    "resumen_corto": "Plazuela romántica de Santa Cruz, con azulejos y fuente, en el antiguo barrio judío.",
+    "etiquetas": [
+      "santa cruz",
+      "plaza",
+      "judería"
+    ]
+  },
+  {
+    "id": "cat-sev-027",
+    "nombre_oficial": "Parque de María Luisa",
+    "alias": [
+      "María Luisa",
+      "Parque de María Luisa de Sevilla"
+    ],
+    "categoria": "Parque",
+    "barrio": "Parque de María Luisa",
+    "coordenadas": [
+      37.376,
+      -5.987
+    ],
+    "fuente_oficial": {
+      "nombre": "Catálogo de Protección del PGOU / Archivo Municipal de Sevilla",
+      "url": "https://icas.sevilla.org/espacios/sahp/departamentos/archivo-municipal"
+    },
+    "resumen_corto": "Parque histórico de los jardines de San Telmo, donado a la ciudad en 1893 y ampliado para 1929.",
+    "etiquetas": [
+      "parque",
+      "jardines",
+      "1929"
+    ]
+  },
+  {
+    "id": "cat-sev-028",
+    "nombre_oficial": "Fuente de Híspalis",
+    "alias": [
+      "Fuente de la Plaza Nueva",
+      "Fuente de Híspalis",
+      "Fuente de Hispalis"
+    ],
+    "categoria": "Fuente",
+    "barrio": "Centro",
+    "coordenadas": [
+      37.3892,
+      -5.9946
+    ],
+    "fuente_oficial": {
+      "nombre": "Guía Digital del Patrimonio Cultural de Andalucía (IAPH)",
+      "url": "https://guiadigital.iaph.es/"
+    },
+    "resumen_corto": "Fuente ornamental de la Plaza Nueva, con figura alegórica de la ciudad romana.",
+    "etiquetas": [
+      "fuente",
+      "plaza nueva",
+      "híspalis"
+    ]
+  },
+  {
+    "id": "cat-sev-029",
+    "nombre_oficial": "Torre de la Plata",
+    "alias": [
+      "Torre de la Plata",
+      "Torre de la Plata de Sevilla"
+    ],
+    "categoria": "Monumento",
+    "barrio": "El Arenal",
+    "coordenadas": [
+      37.382,
+      -5.999
+    ],
+    "fuente_oficial": {
+      "nombre": "Guía Digital del Patrimonio Cultural de Andalucía (IAPH)",
+      "url": "https://guiadigital.iaph.es/"
+    },
+    "resumen_corto": "Torre albarrana almohade que formaba parte de la muralla y de la cerca del puerto.",
+    "etiquetas": [
+      "almohade",
+      "muralla",
+      "torre",
+      "arenal"
+    ]
+  },
+  {
+    "id": "cat-sev-030",
+    "nombre_oficial": "Leyenda de Susona",
+    "alias": [
+      "Susona",
+      "La leyenda de Susona",
+      "Calle Susona"
+    ],
+    "categoria": "Leyenda",
+    "barrio": "Santa Cruz / Centro",
+    "coordenadas": [
+      37.3858,
+      -5.9912
+    ],
+    "fuente_oficial": {
+      "nombre": "Repositorios académicos (idUS · Universidad de Sevilla)",
+      "url": "https://idus.us.es/"
+    },
+    "resumen_corto": "La judía conversa que delató a los conjurados de Santa Cruz y acabó colgando su cabeza en la calle.",
+    "etiquetas": [
+      "leyenda",
+      "susona",
+      "santa cruz",
+      "inquisición"
+    ]
+  }
+]

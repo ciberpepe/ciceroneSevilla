@@ -1,0 +1,38 @@
+@tailwind base;
+@tailwind components;
+@tailwind utilities;
+
+body {
+  @apply bg-albero text-carbon font-sans antialiased;
+}
+
+/* Marcadores numerados de las paradas: el número del mapa debe coincidir con
+   el del listado. Se dibujan con divIcon, así que necesitan CSS propio. */
+.marcador-parada-caja {
+  background: transparent;
+  border: 0;
+}
+
+.marcador-parada {
+  display: grid;
+  place-items: center;
+  width: 28px;
+  height: 28px;
+  border-radius: 9999px;
+  border: 2px solid #ffffff;
+  background: #c05a3e; /* terracota */
+  color: #ffffff;
+  font-family: 'Inter', system-ui, sans-serif;
+  font-size: 12px;
+  font-weight: 700;
+  line-height: 1;
+  box-shadow: 0 1px 5px rgba(44, 40, 38, 0.45);
+}
+
+.marcador-parada--inicio {
+  background: #2c2826; /* carbón */
+}
+
+.marcador-parada--fin {
+  background: #2b5b84; /* azulejo */
+}
