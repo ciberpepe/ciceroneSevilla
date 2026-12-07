@@ -3,6 +3,7 @@ import cors from 'cors';
 import dotenv from 'dotenv';
 import axios from 'axios';
 import { existsSync, readFileSync, renameSync, writeFileSync } from 'node:fs';
+import { createHash } from 'node:crypto';
 import { fileURLToPath } from 'node:url';
 import { GoogleGenAI, Type, FinishReason } from '@google/genai';
 
@@ -156,14 +157,15 @@ const MODELOS_GEMINI = (() => {
   return cadena.filter((modelo, indice, todos) => modelo && todos.indexOf(modelo) === indice);
 })();
 
-// Tres rondas alternando los modelos ligeros y, al final, el modelo grande.
+// Dos rondas alternando los modelos ligeros y, al final, el modelo grande.
 // Los 503 son aleatorios (~8% por llamada), así que varios intentos rápidos
-// salen antes que esperar mucho entre dos intentos.
+// salen antes que esperar mucho entre dos intentos. Dos rondas (no más) dejan
+// presupuesto para que el modelo grande llegue a intentarse de verdad.
 const PLAN_INTENTOS = (() => {
   const ligeros = MODELOS_GEMINI.length > 1 ? MODELOS_GEMINI.slice(0, -1) : MODELOS_GEMINI;
   const ultimo = MODELOS_GEMINI[MODELOS_GEMINI.length - 1];
   const plan = [];
-  for (let ronda = 0; ronda < 3; ronda += 1) {
+  for (let ronda = 0; ronda < 2; ronda += 1) {
     for (const modelo of ligeros) plan.push(modelo);
   }
   if (MODELOS_GEMINI.length > 1) plan.push(ultimo);
@@ -175,6 +177,14 @@ const PLAN_INTENTOS = (() => {
 const ESTADOS_TRANSITORIOS = new Set([4, 20, 408, 429, 500, 502, 503, 504]);
 // Tope de tiempo para no acercarnos al límite de respuesta de Render (100 s).
 const PRESUPUESTO_MS = Number(process.env.GEMINI_PRESUPUESTO_MS) || 55000;
+// La foto encadena dos llamadas (identificar + redactar). Cada una lleva su
+// propio tope para que la suma siga lejos del corte de 100 s de Render.
+const PRESUPUESTO_IDENTIFICACION_MS = 15000;
+const PRESUPUESTO_FICHA_FOTO_MS = 55000;
+const PRESUPUESTO_SINTESIS_FOTO_MS = 15000;
+// Tope global de la ruta de foto (identificar + contexto + ficha + síntesis).
+// Deja margen bajo los 100 s de Render y bajo el timeout del navegador (95 s).
+const LIMITE_FOTO_MS = 80000;
 
 const MAX_CONCURRENTES = 2;
 let enCurso = 0;
@@ -210,13 +220,13 @@ function esperaTrasFallo(error, intento) {
   return Math.round(base * (0.7 + Math.random() * 0.6));
 }
 
-async function generarConReintentos(peticion) {
+async function generarConReintentos(peticion, presupuestoMs = PRESUPUESTO_MS) {
   const arranque = Date.now();
   let ultimoError = null;
 
   for (let intento = 1; intento <= PLAN_INTENTOS.length; intento += 1) {
     const modelo = PLAN_INTENTOS[intento - 1];
-    const restante = PRESUPUESTO_MS - (Date.now() - arranque);
+    const restante = presupuestoMs - (Date.now() - arranque);
     if (intento > 1 && restante < 8000) break;
 
     // El SDK no trae timeout por defecto: una llamada colgada acabaría en un
@@ -249,7 +259,7 @@ async function generarConReintentos(peticion) {
       const espera = esperaTrasFallo(error, intento);
       if (
         intento === PLAN_INTENTOS.length ||
-        Date.now() - arranque + espera >= PRESUPUESTO_MS
+        Date.now() - arranque + espera >= presupuestoMs
       ) {
         break;
       }
@@ -268,13 +278,15 @@ async function generarConReintentos(peticion) {
 // Gemini: menos cuota, menos 429 y la misma respuesta para todos.
 const fichasEnVuelo = new Map();
 
-function generarFicha(peticion, clave) {
-  if (!clave) return generarConReintentos(peticion);
+function generarFicha(peticion, clave, presupuestoMs = PRESUPUESTO_MS) {
+  if (!clave) return generarConReintentos(peticion, presupuestoMs);
 
   const pendiente = fichasEnVuelo.get(clave);
   if (pendiente) return pendiente;
 
-  const promesa = generarConReintentos(peticion).finally(() => fichasEnVuelo.delete(clave));
+  const promesa = generarConReintentos(peticion, presupuestoMs).finally(() =>
+    fichasEnVuelo.delete(clave)
+  );
   fichasEnVuelo.set(clave, promesa);
   return promesa;
 }
@@ -866,31 +878,48 @@ async function obtenerContextoDocumental(termino, hito = null) {
   return texto;
 }
 
-// Primera pasada con la foto: solo el nombre del lugar. Barata (40 tokens).
-async function identificarLugarConFoto(data, mimeType, pista) {
+// Primera pasada con la foto: solo el nombre del lugar. Barata (40 tokens), pero
+// pasa por el mismo sistema de reintentos, cadena de modelos y límite de
+// concurrencia que la ficha: antes era una llamada directa y un solo 503 dejaba
+// la petición sin lugar identificado.
+async function identificarLugarConFoto(
+  data,
+  mimeType,
+  pista,
+  presupuestoMs = PRESUPUESTO_IDENTIFICACION_MS
+) {
   try {
-    const respuesta = await ai.models.generateContent({
-      model: MODELO,
-      contents: [
-        {
-          text: `${
-            pista ? `Pista del usuario: ${pista}. ` : ''
-          }Identifica el lugar de Sevilla que aparece en esta fotografía. Responde solo con su nombre, sin comillas ni explicaciones.`,
-        },
-        { inlineData: { data, mimeType } },
-      ],
-      config: { temperature: 0, maxOutputTokens: 40 },
-    });
+    const respuesta = await generarConReintentos(
+      {
+        model: MODELO,
+        contents: [
+          {
+            text: `${
+              pista ? `Pista del usuario: ${pista}. ` : ''
+            }Identifica el lugar de Sevilla que aparece en esta fotografía. Responde solo con su nombre, sin comillas ni explicaciones.`,
+          },
+          { inlineData: { data, mimeType } },
+        ],
+        config: { temperature: 0, maxOutputTokens: 40 },
+      },
+      presupuestoMs
+    );
 
     const nombre = (respuesta.text || '')
       .trim()
       .replace(/^["'«»]+|["'«»]+$/g, '')
       .split('\n')[0]
-      .trim();
+      .trim()
+      .slice(0, 120);
 
-    return nombre.slice(0, 120);
+    if (nombre) console.log(`[contexto] foto identificada como "${nombre}"`);
+    return nombre;
   } catch (error) {
-    console.warn('[contexto] no pude identificar la foto:', error.message);
+    const estado = Number(error?.status ?? error?.code ?? 0);
+    console.warn(
+      `[contexto] no pude identificar la foto (${estado || error?.name || '?'}):`,
+      error?.message || error
+    );
     return '';
   }
 }
@@ -949,9 +978,10 @@ app.post('/api/cronica', async (req, res) => {
     });
   }
 
-  // Sólo se cachea texto: una foto no se puede identificar por su nombre.
+  // Sólo se cachea texto por su nombre; para las fotos la clave se resuelve
+  // después, cuando la identificación devuelve el lugar.
   // v2 incluye 'arquitectura'; las fichas viejas de 5 claves no se sirven.
-  const claveCache = imagen ? null : `cronica:v3:${normalizarClave(consulta)}`;
+  let claveCache = imagen ? null : `cronica:v3:${normalizarClave(consulta)}`;
   if (claveCache) {
     const guardada = leerCache(claveCache);
     const completa = guardada && CLAVES.every((clave) => typeof guardada[clave] === 'string');
@@ -969,6 +999,11 @@ app.post('/api/cronica', async (req, res) => {
   let lugar = consulta;
   let contexto = '';
   let partes = [];
+
+  // Reloj único de la ruta de foto: si la identificación o el contexto se
+  // alargan, la ficha recibe menos presupuesto para no pasar de LIMITE_FOTO_MS.
+  const inicioFoto = Date.now();
+  const restanteFoto = () => Math.max(8000, LIMITE_FOTO_MS - (Date.now() - inicioFoto));
 
   if (imagen) {
     if (imagen.length > IMAGEN_MAX_BASE64) {
@@ -989,8 +1024,39 @@ app.post('/api/cronica', async (req, res) => {
 
     // Primera pasada: identificar el lugar con la foto (barata) y después
     // buscar documentación real de ese lugar antes de redactar.
-    const identificado = await identificarLugarConFoto(data, mimeType, pistaCruda);
+    // La huella de la imagen evita repetir la identificación si el usuario
+    // reintenta la misma foto tras un fallo.
+    const huella = createHash('sha256').update(data).digest('hex');
+    const claveFoto = `foto:v1:${huella}`;
+    let identificado = leerCache(claveFoto);
+
+    if (identificado) {
+      console.log(`[cache] HIT identificación de foto: "${identificado}"`);
+    } else {
+      identificado = await identificarLugarConFoto(
+        data,
+        mimeType,
+        pistaCruda,
+        Math.min(PRESUPUESTO_IDENTIFICACION_MS, restanteFoto())
+      );
+      if (identificado) escribirCache(claveFoto, identificado);
+    }
+
     lugar = identificado || pistaCruda || '';
+
+    // Si la ficha de ese lugar ya está cacheada (por una búsqueda de texto o una
+    // foto anterior), se sirve sin gastar otra llamada a Gemini.
+    if (lugar) {
+      const claveTexto = `cronica:v3:${normalizarClave(lugar)}`;
+      const guardada = leerCache(claveTexto);
+      if (guardada && CLAVES.every((clave) => typeof guardada[clave] === 'string')) {
+        console.log('[cache] HIT foto -> texto', claveTexto);
+        res.set('X-Cache', 'HIT-FOTO');
+        return res.json(guardada);
+      }
+      claveCache = claveTexto;
+    }
+
     contexto = await obtenerContextoDocumental(lugar);
 
     const encabezado = lugar
@@ -999,14 +1065,16 @@ app.post('/api/cronica', async (req, res) => {
         }`
       : 'Identifica el lugar de Sevilla que aparece en esta fotografía.';
 
-    partes = [
-      {
-        text: contexto
-          ? `${encabezado}\n\nDOCUMENTACIÓN DE REFERENCIA (IAPH / WIKIPEDIA / SEVILLAPEDIA):\n${contexto}\n\nRedacta la ficha de ese lugar apoyándote en esta documentación.`
-          : `${encabezado}\n\nRedacta la ficha del lugar que aparece en la foto.`,
-      },
-      { inlineData: { data, mimeType } },
-    ];
+    const textoFicha = contexto
+      ? `${encabezado}\n\nDOCUMENTACIÓN DE REFERENCIA (IAPH / WIKIPEDIA / SEVILLAPEDIA):\n${contexto}\n\nRedacta la ficha de ese lugar apoyándote en esta documentación.`
+      : `${encabezado}\n\nRedacta la ficha del lugar que aparece en la foto.`;
+
+    // Si ya sabemos qué lugar es (identificado o pista), la ficha va solo con
+    // texto: reenviar la foto duplicaba tokens y hacía la petición más lenta y
+    // propensa a 503. La imagen solo viaja si no hubo forma de identificar nada.
+    partes = lugar
+      ? [{ text: textoFicha }]
+      : [{ text: textoFicha }, { inlineData: { data, mimeType } }];
   } else {
     contexto = await obtenerContextoDocumental(consulta, hito);
     partes = [
@@ -1034,7 +1102,11 @@ app.post('/api/cronica', async (req, res) => {
     respuesta?.candidates?.[0]?.finishReason === FinishReason.MAX_TOKENS;
 
   try {
-    let respuesta = await generarFicha(peticion, claveCache);
+    let respuesta = await generarFicha(
+      peticion,
+      claveCache,
+      imagen ? Math.min(PRESUPUESTO_FICHA_FOTO_MS, restanteFoto()) : undefined
+    );
 
     // Si el JSON se queda sin tokens, un segundo intento pidiendo síntesis.
     // Antes se devolvía 502 a la primera; ahora se intenta cerrar la ficha.
@@ -1051,7 +1123,8 @@ app.post('/api/cronica', async (req, res) => {
       };
       respuesta = await generarFicha(
         sintetizar,
-        claveCache ? `${claveCache}:sintesis` : null
+        claveCache ? `${claveCache}:sintesis` : null,
+        imagen ? Math.min(PRESUPUESTO_SINTESIS_FOTO_MS, restanteFoto()) : undefined
       );
     }
 

@@ -493,6 +493,15 @@ function App() {
   };
 
   const mensajeDeError = (error) => {
+    // El análisis de foto encadena dos llamadas a Gemini y lleva su propio tope.
+    if (error.name === 'TimeoutError' || error.name === 'AbortError') {
+      return {
+        titulo: 'El Cronista está ocupado',
+        mensaje:
+          'El análisis de la foto ha tardado demasiado. Espera unos segundos y vuelve a intentarlo.',
+      };
+    }
+
     // Cuota agotada, saturado o demasiadas peticiones seguidas: el remedio es esperar.
     if (error.status === 429 || error.motivo === 'saturado') {
       return {
@@ -551,6 +560,9 @@ function App() {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify(cuerpo),
+        // Solo el análisis de foto puede encadenar dos llamadas a Gemini y tardar
+        // decenas de segundos; el texto conserva el comportamiento de siempre.
+        ...(analizarFoto ? { signal: AbortSignal.timeout(95000) } : {}),
       });
 
       if (!respuesta.ok) {
