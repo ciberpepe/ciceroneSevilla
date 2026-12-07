@@ -1,0 +1,21 @@
+# Render: un único Web Service (plan Free) que sirve la web compilada y la API.
+# El frontend compilado (dist/) lo entrega el propio Express, así que no hace
+# falta un Static Site aparte ni CORS entre dominios.
+services:
+  - type: web
+    name: cronista-sevilla
+    runtime: node
+    plan: free
+    healthCheckPath: /api/salud
+    buildCommand: npm install && npm --prefix server install --omit=dev && npm run build
+    startCommand: npm run server
+    envVars:
+      - key: NODE_VERSION
+        value: "22"
+      - key: ORS_PROFILE
+        value: foot-walking
+      # Secretos: se rellenan en el panel de Render, nunca en el repositorio.
+      - key: GEMINI_API_KEY
+        sync: false
+      - key: ORS_API_KEY
+        sync: false
