@@ -1,12 +1,27 @@
 import { useEffect, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
 import { Landmark, Loader2, MapPin } from 'lucide-react';
-import { buscarHitos, distanciaMetros, estaEnCatalogo } from '../lib/busquedaHibrida';
+import { buscarHitos, distanciaMetros, estaEnCatalogo, normalizar } from '../lib/busquedaHibrida';
 
 // En producción la web y la API comparten origen; en desarrollo, el backend local.
 const API_URL = import.meta.env.DEV ? 'http://localhost:3000' : '';
 const DEBOUNCE_MS = 130;
-const MINIMO_LOCAL = 3;
+const MINIMO_LOCAL = 6;
+
+// Igual que en el autocompletado de la ruta: con "calle si" no se debe buscar
+// en el catálogo solo por "si" (devolvería Sierpes, El Salvador…). Si no queda
+// una palabra útil de 3+ letras, se salta directo a la geocodificación.
+const PALABRAS_NO_UTILES = new Set([
+  'calle', 'plaza', 'avenida', 'paseo', 'barrio', 'parque',
+  'de', 'del', 'la', 'el', 'los', 'las',
+]);
+
+function consultaLocalUtil(texto) {
+  return normalizar(texto)
+    .split(' ')
+    .filter(Boolean)
+    .some((palabra) => !PALABRAS_NO_UTILES.has(palabra) && palabra.length >= 3);
+}
 
 // Buscador híbrido: catálogo local (Fuse.js) y, si hay pocos hitos,
 // geocodificación acotada a Sevilla por el backend.
@@ -37,7 +52,7 @@ export default function BuscadorPredictivo({ valor, onTexto, onElegir, onSubmit 
     }
 
     const temporizador = setTimeout(async () => {
-      const locales = buscarHitos(consulta);
+      const locales = consultaLocalUtil(consulta) ? buscarHitos(consulta) : [];
       setHitos(locales);
       setResaltado(-1);
 
@@ -72,7 +87,7 @@ export default function BuscadorPredictivo({ valor, onTexto, onElegir, onSubmit 
                     distanciaMetros([lugar.lat, lugar.lon], hito.coordenadas) < 100
                 )
             )
-            .slice(0, 5)
+            .slice(0, 15)
         );
       } catch (error) {
         if (error.name !== 'AbortError') setRemotos([]);
@@ -188,7 +203,7 @@ export default function BuscadorPredictivo({ valor, onTexto, onElegir, onSubmit 
             id="sugerencias-buscador"
             role="listbox"
             style={{ position: 'fixed', left: caja.left, top: caja.top, width: caja.width }}
-            className="z-[80] max-h-80 overflow-auto rounded-2xl border border-carbon/10 bg-white p-1.5 shadow-2xl"
+            className="z-[80] max-h-[28rem] overflow-auto rounded-2xl border border-carbon/10 bg-white p-1.5 shadow-2xl"
           >
             {hitos.length > 0 && (
               <p className="px-3 pb-1 pt-1.5 text-[9px] font-semibold uppercase tracking-[0.16em] text-carbon/45">
@@ -253,8 +268,15 @@ export default function BuscadorPredictivo({ valor, onTexto, onElegir, onSubmit 
                 >
                   <MapPin size={14} className="mt-0.5 shrink-0 text-azulejo" aria-hidden="true" />
                   <span className="min-w-0">
-                    <span className="block truncate text-sm font-medium text-carbon">
-                      {lugar.nombre}
+                    <span className="flex items-center justify-between gap-2">
+                      <span className="block min-w-0 truncate text-sm font-medium text-carbon">
+                        {lugar.nombre}
+                      </span>
+                      {lugar.tipo && (
+                        <span className="shrink-0 rounded-full bg-albero px-1.5 py-0.5 text-[9px] font-semibold uppercase tracking-[0.08em] text-carbon/60">
+                          {lugar.tipo}
+                        </span>
+                      )}
                     </span>
                     <span className="block truncate text-[11px] text-carbon/60">
                       {lugar.display_name}

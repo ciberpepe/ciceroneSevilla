@@ -771,5 +771,32 @@
       "santa cruz",
       "inquisición"
     ]
+  },
+  {
+    "id": "cat-sev-031",
+    "nombre_oficial": "Iglesia de Santa María la Blanca",
+    "alias": [
+      "Iglesia de Santa María la Blanca",
+      "Santa María la Blanca",
+      "La Blanca"
+    ],
+    "categoria": "Iglesia",
+    "barrio": "San Bartolomé / Casco Antiguo",
+    "coordenadas": [
+      37.38647934,
+      -5.98723107
+    ],
+    "fuente_oficial": {
+      "nombre": "Wikipedia",
+      "url": "https://es.wikipedia.org/wiki/Iglesia_de_Santa_Mar%C3%ADa_la_Blanca_(Sevilla)"
+    },
+    "resumen_corto": "Iglesia del siglo XVII en el barrio de San Bartolomé, sede de la Hermandad del Rosario de Nuestra Señora de las Nieves.",
+    "etiquetas": [
+      "iglesia",
+      "barroco",
+      "siglo xvii",
+      "san bartolomé",
+      "casco antiguo"
+    ]
   }
 ]

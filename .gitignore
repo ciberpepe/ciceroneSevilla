@@ -19,6 +19,8 @@ server/.env
 .env
 server/cache.json
 server/cache.json.tmp
+server/deepseek-usage.json
+server/deepseek-usage.json.tmp
 
 # Editor directories and files
 .vscode/*

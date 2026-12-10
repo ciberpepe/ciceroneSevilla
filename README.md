@@ -97,7 +97,9 @@ Un único Web Service sirve la web compilada (`dist/`) y la API desde el mismo o
 - **Build:** `npm install && npm --prefix server install --omit=dev && npm run build`
 - **Start:** `npm run server`
 - **Health check:** `/api/salud`
-- **Variables:** `GEMINI_API_KEY`, `ORS_API_KEY`, `ORS_PROFILE=foot-walking`
+- **Variables obligatorias:** `GEMINI_API_KEY`, `ORS_API_KEY`, `ORS_PROFILE=foot-walking`
+- **Respaldo opcional:** `DEEPSEEK_API_KEY` (y opcionalmente `DEEPSEEK_MODEL`,
+  `DEEPSEEK_PRESUPUESTO_MAX_USD`)
 
 El archivo `render.yaml` deja el servicio definido. En producción el frontend llama a
 las rutas relativas (`/api/...`); en desarrollo (`npm run dev`) sigue apuntando a
@@ -119,9 +121,25 @@ las rutas relativas (`/api/...`); en desarrollo (`npm run dev`) sigue apuntando 
    que hayas elegido; `TU-APP` era solo un marcador).
 5. Comprueba `https://<nombre-del-servicio>.onrender.com/api/salud`.
 
+### Respaldo DeepSeek (opcional)
+
+La app funciona solo con Gemini. Para activar el respaldo automático cuando Gemini
+devuelva 429/503 o agote el tiempo, añade en **Render → Environment**:
+
+| Variable | Valor |
+|---|---|
+| `DEEPSEEK_API_KEY` | tu clave de DeepSeek (obligatoria para el respaldo) |
+| `DEEPSEEK_MODEL` | `deepseek-flash` (opcional) |
+| `DEEPSEEK_PRESUPUESTO_MAX_USD` | `2.15` (opcional) |
+
+Sin `DEEPSEEK_API_KEY`, `/api/salud` indica `deepseek: "no_configurada"` y todo
+sigue funcionando con Gemini. El gasto se guarda en `server/deepseek-usage.json`;
+el disco de Render es efímero, así que el contador se reinicia al desplegar o
+reiniciar el servicio.
+
 Los enlaces `http://localhost:3000` y `http://localhost:5173` solo existen en tu equipo;
 desde otro dispositivo hay que usar la URL de Render.
 
 Limitaciones del plan Free: el servicio se suspende tras unos 15 minutos sin visitas
 (la primera petición tarda 30-60 s en despertar) y el disco es efímero, así que
-`server/cache.json` se pierde al reiniciar o redesplegar.
+`server/cache.json` y `server/deepseek-usage.json` se pierden al reiniciar o redesplegar.

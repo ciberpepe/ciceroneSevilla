@@ -86,8 +86,9 @@ async function geocodificar(texto) {
   return { lat: primero.lat, lon: primero.lon, nombre: primero.nombre };
 }
 
-// Redimensiona a 800 px de ancho máximo y comprime a JPEG 0.8.
-// Una foto de móvil de 12 MP pesa ~3 MB; así sale a ~120 KB antes de viajar.
+// Redimensiona a 1024 px de lado máximo y comprime a JPEG 0.85.
+// Una foto de móvil de 12 MP pesa ~3 MB; así sale a ~200-300 KB y el modelo de
+// visión conserva detalles (campanarios, relieves, azulejos, entorno).
 const redimensionarImagen = (file) =>
   new Promise((resolve, reject) => {
     const url = URL.createObjectURL(file);
@@ -96,7 +97,7 @@ const redimensionarImagen = (file) =>
     img.onload = () => {
       URL.revokeObjectURL(url);
 
-      const escala = Math.min(1, 800 / img.width);
+      const escala = Math.min(1, 1024 / Math.max(img.width, img.height));
       const canvas = document.createElement('canvas');
       canvas.width = Math.round(img.width * escala);
       canvas.height = Math.round(img.height * escala);
@@ -107,8 +108,10 @@ const redimensionarImagen = (file) =>
         return;
       }
 
+      ctx.imageSmoothingEnabled = true;
+      ctx.imageSmoothingQuality = 'high';
       ctx.drawImage(img, 0, 0, canvas.width, canvas.height);
-      resolve(canvas.toDataURL('image/jpeg', 0.8));
+      resolve(canvas.toDataURL('image/jpeg', 0.85));
     };
 
     img.onerror = () => {
@@ -502,6 +505,40 @@ function App() {
       };
     }
 
+    // Presupuesto del respaldo de pago agotado: no es un fallo temporal.
+    if (error.status === 402 || error.motivo === 'deepseek_presupuesto') {
+      const p = error.presupuesto || {};
+      return {
+        titulo: 'Respaldo de pago agotado',
+        mensaje: `El respaldo de pago ha alcanzado el límite de ${
+          p.maxUsd ?? '2,15'
+        } USD (gastado: ${
+          p.gastadoUsd ?? '?'
+        } USD). Hasta que amplíes el presupuesto o recargues saldo, solo se usará Gemini.`,
+      };
+    }
+
+    // Gemini y el respaldo han fallado a la vez.
+    if (error.motivo === 'respaldo') {
+      return {
+        titulo: 'El Cronista está ocupado',
+        mensaje:
+          'Gemini y el respaldo de pago no responden ahora mismo. Inténtalo de nuevo en unos minutos.',
+      };
+    }
+
+    // La foto no se ha podido asociar con un lugar de Sevilla con seguridad.
+    if (error.status === 422 && error.motivo === 'no_identificado') {
+      const lista =
+        Array.isArray(error.candidatos) && error.candidatos.length > 0
+          ? ` Podría ser: ${error.candidatos.slice(0, 3).join(' o ')}.`
+          : '';
+      return {
+        titulo: 'No reconozco el lugar',
+        mensaje: `No he podido identificar el lugar de la foto con seguridad. Prueba con otra imagen o escribe una pista con el nombre del monumento.${lista}`,
+      };
+    }
+
     // Cuota agotada, saturado o demasiadas peticiones seguidas: el remedio es esperar.
     if (error.status === 429 || error.motivo === 'saturado') {
       return {
@@ -570,6 +607,8 @@ function App() {
         const fallo = new Error(detalle?.error || 'Error del servidor');
         fallo.status = respuesta.status;
         fallo.motivo = detalle?.motivo;
+        fallo.candidatos = detalle?.candidatos;
+        fallo.presupuesto = detalle?.presupuesto;
         throw fallo;
       }
 
@@ -600,10 +639,10 @@ function App() {
 
   // Audio de una parada. Bloquea el resto de botones mientras carga: dos
   // peticiones simultáneas a Gemini acaban en 429/503.
-  const escucharPoi = async (poi) => {
+  const escucharPoi = async (poi, { mantenerMapa = false } = {}) => {
     if (cargandoAudioId) return;
 
-    detenerVoz();
+    detener();
     setAvisoPoi(null);
     setCargandoAudioId(poi.nombre);
 
@@ -625,6 +664,7 @@ function App() {
         const fallo = new Error(detalle?.error || `HTTP ${respuesta.status} ${crudo.slice(0, 200)}`);
         fallo.status = respuesta.status;
         fallo.motivo = detalle?.motivo;
+        fallo.presupuesto = detalle?.presupuesto;
         throw fallo;
       }
 
@@ -634,18 +674,36 @@ function App() {
       // cuatro bloques y su botón por sección. El audio arranca por el bloque 1.
       setResultado(cronica);
       setPoiActivo(poi.nombre);
-      setVista('cronista');
+      // Desde el popup del mapa se escucha sin abandonar la pestaña de ruta.
+      if (!mantenerMapa) setVista('cronista');
       reproducir('completa', textoCompleto(cronica));
     } catch (error) {
       console.error('Audio de la parada falló:', error);
       setAvisoPoi(
-        error.status === 429 || error.motivo === 'saturado'
-          ? 'El Cronista está ocupado, espera unos segundos.'
-          : `No he podido leer "${poi.nombre}". ${error.message}`
+        error.status === 402 || error.motivo === 'respaldo'
+          ? error.message
+          : error.status === 429 || error.motivo === 'saturado'
+            ? 'El Cronista está ocupado, espera unos segundos.'
+            : `No he podido leer "${poi.nombre}". ${error.message}`
       );
     } finally {
       setCargandoAudioId(null);
     }
+  };
+
+  // Alterna play/pausa/reanudar de una parada. El mapa lo usa con
+  // mantenerMapa=true para no cambiar de pestaña; la lista de paradas no.
+  const alternarAudioPoi = (poi, { mantenerMapa = false } = {}) => {
+    const estado = estadoDePoi(poi.nombre);
+    if (estado === 'sonando') {
+      pausar();
+      return;
+    }
+    if (estado === 'pausado') {
+      reanudar();
+      return;
+    }
+    escucharPoi(poi, { mantenerMapa });
   };
 
   const intercambiarExtremos = () => {
@@ -912,7 +970,13 @@ function App() {
                   {ruta.pois.length} paradas
                 </p>
 
-                <MapaRuta ruta={ruta} visible={vista === 'ruta'} />
+                <MapaRuta
+                  ruta={ruta}
+                  visible={vista === 'ruta'}
+                  onEscuchar={(poi) => alternarAudioPoi(poi, { mantenerMapa: true })}
+                  estadoPoi={estadoDePoi}
+                  cargandoAudioId={cargandoAudioId}
+                />
 
                 {ruta.fuente === 'cache_cercana' && (
                   <p className="mb-3 rounded-xl border border-azulejo/30 bg-white p-3 text-xs leading-relaxed text-azulejo">
@@ -926,7 +990,7 @@ function App() {
                     Paradas
                   </h3>
                   <button
-                    onClick={() => detenerVoz()}
+                    onClick={() => detener()}
                     className="rounded-full bg-carbon/10 px-3 py-1.5 text-sm transition hover:bg-carbon/20"
                     aria-label="Detener la lectura"
                   >
@@ -983,12 +1047,7 @@ function App() {
                         </div>
 
                         <button
-                          onClick={() => {
-                            const estadoPoi = estadoDePoi(poi.nombre);
-                            if (estadoPoi === 'sonando') pausar();
-                            else if (estadoPoi === 'pausado') reanudar();
-                            else escucharPoi(poi);
-                          }}
+                          onClick={() => alternarAudioPoi(poi)}
                           disabled={Boolean(cargandoAudioId)}
                           className={`inline-flex shrink-0 items-center gap-1.5 whitespace-nowrap rounded-full px-3 py-1.5 text-sm transition disabled:cursor-not-allowed disabled:opacity-40 ${
                             estadoDePoi(poi.nombre) === 'inactivo'

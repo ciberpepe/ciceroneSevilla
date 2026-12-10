@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState } from 'react';
 import L from 'leaflet';
-import { Layers, Maximize2, Minimize2 } from 'lucide-react';
+import { Layers, Loader2, Maximize2, Minimize2, Pause, Play, Volume2 } from 'lucide-react';
 import { MapContainer, Marker, Polyline, Popup, TileLayer, useMap } from 'react-leaflet';
 
 // Capas públicas sin clave. Si una falla, se vuelve a OpenStreetMap.
@@ -61,7 +61,73 @@ function AjustarTamano({ visible }) {
   return null;
 }
 
-export default function MapaRuta({ ruta, visible = true }) {
+// Botón dentro del popup de Leaflet. Usa listeners nativos para frenar el clic
+// antes de que llegue al mapa: si no, Leaflet cierra el popup al pulsar play.
+function BotonEscucharParada({ poi, estado, cargando, bloqueado, onEscuchar }) {
+  const boton = useRef(null);
+
+  useEffect(() => {
+    const nodo = boton.current;
+    if (!nodo) return undefined;
+
+    const alClic = (evento) => {
+      evento.preventDefault();
+      evento.stopPropagation();
+      onEscuchar(poi);
+    };
+    const alBajar = (evento) => evento.stopPropagation();
+
+    nodo.addEventListener('click', alClic);
+    nodo.addEventListener('mousedown', alBajar);
+    nodo.addEventListener('touchstart', alBajar, { passive: true });
+
+    return () => {
+      nodo.removeEventListener('click', alClic);
+      nodo.removeEventListener('mousedown', alBajar);
+      nodo.removeEventListener('touchstart', alBajar);
+    };
+  }, [onEscuchar, poi]);
+
+  return (
+    <button
+      ref={boton}
+      type="button"
+      disabled={bloqueado}
+      className="inline-flex items-center gap-1.5 whitespace-nowrap rounded-full bg-terracota px-3 py-1.5 text-xs font-semibold text-white shadow-sm transition hover:bg-terracota/90 disabled:cursor-wait disabled:opacity-60"
+      aria-label={`Escuchar la crónica de ${poi.nombre}`}
+    >
+      {cargando ? (
+        <>
+          <Loader2 size={12} className="animate-spin" aria-hidden="true" />
+          Cargando…
+        </>
+      ) : estado === 'sonando' ? (
+        <>
+          <Pause size={12} aria-hidden="true" />
+          Pausar
+        </>
+      ) : estado === 'pausado' ? (
+        <>
+          <Play size={12} aria-hidden="true" />
+          Reanudar
+        </>
+      ) : (
+        <>
+          <Volume2 size={12} aria-hidden="true" />
+          Escuchar
+        </>
+      )}
+    </button>
+  );
+}
+
+export default function MapaRuta({
+  ruta,
+  visible = true,
+  onEscuchar,
+  estadoPoi = () => 'inactivo',
+  cargandoAudioId = null,
+}) {
   const [capa, setCapa] = useState('osm');
   const [verCapas, setVerCapas] = useState(false);
   const [pantalla, setPantalla] = useState(false);
@@ -162,6 +228,8 @@ export default function MapaRuta({ ruta, visible = true }) {
           const numero = indice + 1;
           const clase =
             poi.tipo === 'origen' ? 'inicio' : poi.tipo === 'destino' ? 'fin' : '';
+          const estado = estadoPoi(poi.nombre);
+          const cargando = cargandoAudioId === poi.nombre;
 
           return (
             <Marker
@@ -174,7 +242,19 @@ export default function MapaRuta({ ruta, visible = true }) {
                   {numero}. {poi.nombre}
                 </strong>
                 <br />
-                {poi.desvio > 0 ? `+${poi.desvio} m de desvío` : 'en la ruta'}
+                <span>{poi.desvio > 0 ? `+${poi.desvio} m de desvío` : 'en la ruta'}</span>
+
+                {onEscuchar && (
+                  <div className="mt-2">
+                    <BotonEscucharParada
+                      poi={poi}
+                      estado={estado}
+                      cargando={cargando}
+                      bloqueado={Boolean(cargandoAudioId)}
+                      onEscuchar={onEscuchar}
+                    />
+                  </div>
+                )}
               </Popup>
             </Marker>
           );
