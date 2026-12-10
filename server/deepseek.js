@@ -2,8 +2,8 @@
 //
 // Este módulo concentra todo lo delicado: la clave se lee del entorno y nunca se
 // registra; el gasto se persiste en server/deepseek-usage.json; y si se alcanza
-// DEEPSEEK_PRESUPUESTO_MAX_USD (o DeepSeek responde 402 Insufficient Balance) se
-// bloquean las llamadas posteriores sin tumbar el servidor.
+// DEEPSEEK_PRESUPUESTO_DIARIO_EUR (o DeepSeek responde 402 Insufficient Balance)
+// se bloquean las llamadas posteriores sin tumbar el servidor.
 import { existsSync, readFileSync, renameSync, writeFileSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
 import dotenv from 'dotenv';
@@ -21,7 +21,10 @@ const API_KEY = (process.env.DEEPSEEK_API_KEY || '').trim();
 const MODELO = (process.env.DEEPSEEK_MODEL || 'deepseek-flash').trim();
 const BASE_URL = (process.env.DEEPSEEK_BASE_URL || 'https://api.deepseek.com').replace(/\/+$/, '');
 const TIMEOUT_MS = numeroEnv('DEEPSEEK_TIMEOUT_MS', 60000);
-const PRESUPUESTO_MAX_USD = numeroEnv('DEEPSEEK_PRESUPUESTO_MAX_USD', 2.15);
+const PRESUPUESTO_DIARIO_EUR = numeroEnv('DEEPSEEK_PRESUPUESTO_DIARIO_EUR', 3);
+// 1 USD = X EUR. Configurable porque el cambio fluctúa; el coste es estimado.
+const USD_A_EUR = numeroEnv('DEEPSEEK_USD_A_EUR', 0.92) || 0.92;
+const ZONA_HORARIA = (process.env.DEEPSEEK_ZONA_HORARIA || 'Europe/Madrid').trim();
 
 // Precios por millón de tokens (USD). Configurables por si DeepSeek los cambia.
 const PRECIOS = {
@@ -35,41 +38,122 @@ function numeroEnv(nombre, defecto) {
   return Number.isFinite(valor) && valor >= 0 ? valor : defecto;
 }
 
+function tokensVacios() {
+  return { entrada: 0, entradaCache: 0, entradaSinCache: 0, salida: 0 };
+}
+
+function tokensDesdeGuardado(valores = {}) {
+  return {
+    entrada: Number(valores.entrada) || 0,
+    entradaCache: Number(valores.entradaCache) || 0,
+    entradaSinCache: Number(valores.entradaSinCache) || 0,
+    salida: Number(valores.salida) || 0,
+  };
+}
+
+function fechaEnZona(fecha = new Date(), zona = ZONA_HORARIA) {
+  const valor = new Date(fecha);
+  if (Number.isNaN(valor.getTime())) return null;
+  try {
+    return new Intl.DateTimeFormat('en-CA', {
+      timeZone: zona,
+      year: 'numeric',
+      month: '2-digit',
+      day: '2-digit',
+    }).format(valor);
+  } catch {
+    return valor.toISOString().slice(0, 10);
+  }
+}
+
+function hoyEnZona() {
+  return fechaEnZona(new Date());
+}
+
 const ESTADO_INICIAL = {
-  version: 1,
+  version: 2,
   actualizado: null,
-  llamadas: 0,
-  tokens: { entrada: 0, entradaCache: 0, entradaSinCache: 0, salida: 0 },
-  costeUsd: 0,
+  dia: null,
+  llamadasDia: 0,
+  costeEurDia: 0,
+  tokensDia: tokensVacios(),
+  llamadasTotales: 0,
+  costeUsdTotal: 0,
+  costeEurTotal: 0,
+  tokensTotales: tokensVacios(),
   bloqueadoPorSaldo: false,
   bloqueadoMotivo: null,
   bloqueadoDetalle: null,
   historial: [],
+  historialDiario: [],
 };
+
+function estadoInicialClonado() {
+  return {
+    ...ESTADO_INICIAL,
+    tokensDia: tokensVacios(),
+    tokensTotales: tokensVacios(),
+    historial: [],
+    historialDiario: [],
+  };
+}
 
 function cargarUso() {
   try {
-    if (!existsSync(USAGE_PATH)) return { ...ESTADO_INICIAL, tokens: { ...ESTADO_INICIAL.tokens } };
+    if (!existsSync(USAGE_PATH)) return estadoInicialClonado();
     const crudo = readFileSync(USAGE_PATH, 'utf8').replace(/^\uFEFF/, '');
     const leido = JSON.parse(crudo);
-    const tokens = leido.tokens || {};
+    const hoy = hoyEnZona();
+
+    if (Number(leido.version) >= 2) {
+      return {
+        ...ESTADO_INICIAL,
+        ...leido,
+        version: 2,
+        dia: typeof leido.dia === 'string' ? leido.dia : hoy,
+        llamadasDia: Number(leido.llamadasDia) || 0,
+        costeEurDia: Number(leido.costeEurDia) || 0,
+        tokensDia: tokensDesdeGuardado(leido.tokensDia),
+        llamadasTotales: Number(leido.llamadasTotales) || 0,
+        costeUsdTotal: Number(leido.costeUsdTotal) || 0,
+        costeEurTotal: Number(leido.costeEurTotal) || 0,
+        tokensTotales: tokensDesdeGuardado(leido.tokensTotales),
+        bloqueadoPorSaldo: Boolean(leido.bloqueadoPorSaldo),
+        bloqueadoMotivo: leido.bloqueadoMotivo || null,
+        bloqueadoDetalle: leido.bloqueadoDetalle || null,
+        historial: Array.isArray(leido.historial) ? leido.historial.slice(-200) : [],
+        historialDiario: Array.isArray(leido.historialDiario)
+          ? leido.historialDiario.slice(-60)
+          : [],
+      };
+    }
+
+    // Migración desde la v1: el contador antiguo era acumulado en USD.
+    const tokens = tokensDesdeGuardado(leido.tokens);
+    const llamadas = Number(leido.llamadas) || 0;
+    const costeUsd = Number(leido.costeUsd) || 0;
+    const diaAnterior = leido.actualizado ? fechaEnZona(new Date(leido.actualizado)) : null;
+    const esHoy = diaAnterior === hoy;
+
     return {
-      ...ESTADO_INICIAL,
-      ...leido,
-      llamadas: Number(leido.llamadas) || 0,
-      costeUsd: Number(leido.costeUsd) || 0,
+      ...estadoInicialClonado(),
+      actualizado: leido.actualizado || null,
+      dia: hoy,
+      llamadasDia: esHoy ? llamadas : 0,
+      costeEurDia: esHoy ? Number((costeUsd * USD_A_EUR).toFixed(6)) : 0,
+      tokensDia: esHoy ? { ...tokens } : tokensVacios(),
+      llamadasTotales: llamadas,
+      costeUsdTotal: costeUsd,
+      costeEurTotal: Number((costeUsd * USD_A_EUR).toFixed(6)),
+      tokensTotales: { ...tokens },
       bloqueadoPorSaldo: Boolean(leido.bloqueadoPorSaldo),
-      tokens: {
-        entrada: Number(tokens.entrada) || 0,
-        entradaCache: Number(tokens.entradaCache) || 0,
-        entradaSinCache: Number(tokens.entradaSinCache) || 0,
-        salida: Number(tokens.salida) || 0,
-      },
+      bloqueadoMotivo: leido.bloqueadoMotivo || null,
+      bloqueadoDetalle: leido.bloqueadoDetalle || null,
       historial: Array.isArray(leido.historial) ? leido.historial.slice(-200) : [],
     };
   } catch (error) {
     console.warn('[deepseek] deepseek-usage.json ilegible, arranco a cero:', error.message);
-    return { ...ESTADO_INICIAL, tokens: { ...ESTADO_INICIAL.tokens } };
+    return estadoInicialClonado();
   }
 }
 
@@ -85,36 +169,70 @@ function guardarUso() {
   }
 }
 
+function reiniciarDiaSiHaceFalta() {
+  const hoy = hoyEnZona();
+  if (uso.dia === hoy) return false;
+
+  if (uso.dia && ((uso.llamadasDia || 0) > 0 || (uso.costeEurDia || 0) > 0)) {
+    uso.historialDiario.push({
+      dia: uso.dia,
+      llamadas: uso.llamadasDia,
+      costeEur: Number((uso.costeEurDia || 0).toFixed(6)),
+      tokens: { ...uso.tokensDia },
+    });
+    if (uso.historialDiario.length > 60) uso.historialDiario = uso.historialDiario.slice(-60);
+  }
+
+  uso.dia = hoy;
+  uso.llamadasDia = 0;
+  uso.costeEurDia = 0;
+  uso.tokensDia = tokensVacios();
+  uso.actualizado = new Date().toISOString();
+  guardarUso();
+  return true;
+}
+
+reiniciarDiaSiHaceFalta();
+
 export function deepSeekConfigurado() {
   return Boolean(API_KEY);
 }
 
 export function estadoPresupuestoDeepSeek() {
-  const gastadoUsd = Number(uso.costeUsd) || 0;
-  const sinPresupuesto = PRESUPUESTO_MAX_USD <= 0;
+  reiniciarDiaSiHaceFalta();
+
+  const gastadoEur = Number(uso.costeEurDia) || 0;
+  const maxEur = Number(PRESUPUESTO_DIARIO_EUR) || 0;
+  const sinPresupuesto = maxEur <= 0;
   const motivo = uso.bloqueadoPorSaldo
     ? uso.bloqueadoMotivo || 'sin_saldo'
-    : sinPresupuesto || gastadoUsd >= PRESUPUESTO_MAX_USD
-      ? 'presupuesto'
+    : sinPresupuesto || gastadoEur >= maxEur
+      ? 'presupuesto_diario'
       : null;
-
   const porcentaje =
-    PRESUPUESTO_MAX_USD > 0
-      ? Math.min(100, (gastadoUsd / PRESUPUESTO_MAX_USD) * 100)
-      : gastadoUsd > 0
+    maxEur > 0
+      ? Math.min(100, (gastadoEur / maxEur) * 100)
+      : gastadoEur > 0
         ? 100
         : 0;
 
   return {
     configurado: deepSeekConfigurado(),
     modelo: MODELO,
-    maxUsd: Number(PRESUPUESTO_MAX_USD.toFixed(2)),
-    gastadoUsd: Number(gastadoUsd.toFixed(4)),
+    moneda: 'EUR',
+    maxEurDia: Number(maxEur.toFixed(4)),
+    gastadoEurHoy: Number(gastadoEur.toFixed(4)),
     porcentaje: Number(porcentaje.toFixed(1)),
     bloqueado: Boolean(motivo),
     motivo,
-    llamadas: Number(uso.llamadas) || 0,
-    tokens: { ...uso.tokens },
+    dia: uso.dia,
+    zonaHoraria: ZONA_HORARIA,
+    llamadasHoy: Number(uso.llamadasDia) || 0,
+    tokensHoy: { ...uso.tokensDia },
+    llamadasTotales: Number(uso.llamadasTotales) || 0,
+    costeUsdTotal: Number((Number(uso.costeUsdTotal) || 0).toFixed(4)),
+    costeEurTotal: Number((Number(uso.costeEurTotal) || 0).toFixed(4)),
+    tipoCambioUsdEur: USD_A_EUR,
     actualizado: uso.actualizado || null,
   };
 }
@@ -178,12 +296,16 @@ export function mensajesDesdePeticionGemini(peticion, tipo = 'ficha') {
   ];
 }
 
-function calcularCoste(tokens) {
+function calcularCosteUsd(tokens) {
   const coste =
     (tokens.entradaSinCache / 1_000_000) * PRECIOS.entradaSinCache +
     (tokens.entradaCache / 1_000_000) * PRECIOS.entradaCache +
     (tokens.salida / 1_000_000) * PRECIOS.salida;
   return Number(coste.toFixed(6));
+}
+
+function calcularCosteEur(tokens) {
+  return Number((calcularCosteUsd(tokens) * USD_A_EUR).toFixed(6));
 }
 
 function normalizarTokens(usoApi = {}) {
@@ -205,12 +327,24 @@ function normalizarTokens(usoApi = {}) {
 }
 
 function registrarUso({ motivo, modelo, tokens, costeUsd, finishReason }) {
-  uso.llamadas += 1;
-  uso.tokens.entrada += tokens.entrada;
-  uso.tokens.entradaCache += tokens.entradaCache;
-  uso.tokens.entradaSinCache += tokens.entradaSinCache;
-  uso.tokens.salida += tokens.salida;
-  uso.costeUsd = Number((uso.costeUsd + costeUsd).toFixed(6));
+  reiniciarDiaSiHaceFalta();
+
+  const costeEur = Number((costeUsd * USD_A_EUR).toFixed(6));
+
+  uso.llamadasDia += 1;
+  uso.tokensDia.entrada += tokens.entrada;
+  uso.tokensDia.entradaCache += tokens.entradaCache;
+  uso.tokensDia.entradaSinCache += tokens.entradaSinCache;
+  uso.tokensDia.salida += tokens.salida;
+  uso.costeEurDia = Number((uso.costeEurDia + costeEur).toFixed(6));
+
+  uso.llamadasTotales += 1;
+  uso.tokensTotales.entrada += tokens.entrada;
+  uso.tokensTotales.entradaCache += tokens.entradaCache;
+  uso.tokensTotales.entradaSinCache += tokens.entradaSinCache;
+  uso.tokensTotales.salida += tokens.salida;
+  uso.costeUsdTotal = Number((uso.costeUsdTotal + costeUsd).toFixed(6));
+  uso.costeEurTotal = Number((uso.costeEurTotal + costeEur).toFixed(6));
   uso.actualizado = new Date().toISOString();
 
   uso.historial.push({
@@ -219,6 +353,7 @@ function registrarUso({ motivo, modelo, tokens, costeUsd, finishReason }) {
     modelo,
     tokens: { ...tokens },
     costeUsd,
+    costeEur,
     finishReason: finishReason || null,
   });
   if (uso.historial.length > 200) uso.historial = uso.historial.slice(-200);
@@ -279,7 +414,7 @@ export async function llamarDeepSeek({
       'DEEPSEEK_PRESUPUESTO',
       presupuesto.motivo === 'sin_saldo'
         ? 'El respaldo de pago no tiene saldo suficiente.'
-        : `El respaldo de pago ha alcanzado el límite de ${presupuesto.maxUsd} USD.`,
+        : `El respaldo de pago ha alcanzado el límite diario de ${presupuesto.maxEurDia} EUR (gastado hoy: ${presupuesto.gastadoEurHoy} EUR).`,
       { status: 402, motivo: 'deepseek_presupuesto', presupuesto }
     );
   }
@@ -352,7 +487,8 @@ export async function llamarDeepSeek({
   }
 
   const tokens = normalizarTokens(datos?.usage);
-  const costeUsd = calcularCoste(tokens);
+  const costeUsd = calcularCosteUsd(tokens);
+  const costeEur = calcularCosteEur(tokens);
   registrarUso({
     motivo,
     modelo: MODELO,
@@ -366,10 +502,16 @@ export async function llamarDeepSeek({
     finishReason: eleccion?.finish_reason || null,
     tokens,
     costeUsd,
+    costeEur,
     modelo: MODELO,
     presupuesto: estadoPresupuestoDeepSeek(),
   };
 }
 
 export const modeloDeepSeek = MODELO;
-export const preciosDeepSeek = { ...PRECIOS };
+export const preciosDeepSeek = {
+  ...PRECIOS,
+  usdAEur: USD_A_EUR,
+  presupuestoDiarioEur: PRESUPUESTO_DIARIO_EUR,
+  zonaHoraria: ZONA_HORARIA,
+};

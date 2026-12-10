@@ -99,7 +99,7 @@ Un único Web Service sirve la web compilada (`dist/`) y la API desde el mismo o
 - **Health check:** `/api/salud`
 - **Variables obligatorias:** `GEMINI_API_KEY`, `ORS_API_KEY`, `ORS_PROFILE=foot-walking`
 - **Respaldo opcional:** `DEEPSEEK_API_KEY` (y opcionalmente `DEEPSEEK_MODEL`,
-  `DEEPSEEK_PRESUPUESTO_MAX_USD`)
+  `DEEPSEEK_PRESUPUESTO_DIARIO_EUR`)
 
 El archivo `render.yaml` deja el servicio definido. En producción el frontend llama a
 las rutas relativas (`/api/...`); en desarrollo (`npm run dev`) sigue apuntando a
@@ -130,12 +130,20 @@ devuelva 429/503 o agote el tiempo, añade en **Render → Environment**:
 |---|---|
 | `DEEPSEEK_API_KEY` | tu clave de DeepSeek (obligatoria para el respaldo) |
 | `DEEPSEEK_MODEL` | `deepseek-flash` (opcional) |
-| `DEEPSEEK_PRESUPUESTO_MAX_USD` | `2.15` (opcional) |
+| `DEEPSEEK_PRESUPUESTO_DIARIO_EUR` | `3` (opcional; límite diario en euros) |
+| `DEEPSEEK_USD_A_EUR` | `0.92` (opcional; 1 USD = X EUR para estimar el coste) |
+| `DEEPSEEK_ZONA_HORARIA` | `Europe/Madrid` (opcional; cuándo se reinicia el día) |
 
 Sin `DEEPSEEK_API_KEY`, `/api/salud` indica `deepseek: "no_configurada"` y todo
-sigue funcionando con Gemini. El gasto se guarda en `server/deepseek-usage.json`;
-el disco de Render es efímero, así que el contador se reinicia al desplegar o
-reiniciar el servicio.
+sigue funcionando con Gemini.
+
+El límite es un **gasto diario estimado de 3 EUR**: el contador vuelve a 0 a
+medianoche en la zona horaria indicada. Es un contador propio de la aplicación,
+no consulta el saldo de la cuenta; si la clave se queda sin saldo antes, DeepSeek
+devuelve 402 y el respaldo se bloquea con `motivo: "sin_saldo"`. El gasto se
+guarda en `server/deepseek-usage.json`: en local persiste entre reinicios (y se
+reinicia cada día); en Render el disco es efímero, así que además se reinicia al
+desplegar o reiniciar el servicio.
 
 Los enlaces `http://localhost:3000` y `http://localhost:5173` solo existen en tu equipo;
 desde otro dispositivo hay que usar la URL de Render.

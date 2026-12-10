@@ -505,16 +505,25 @@ function App() {
       };
     }
 
-    // Presupuesto del respaldo de pago agotado: no es un fallo temporal.
+    // Presupuesto diario del respaldo de pago agotado: no es un fallo temporal.
     if (error.status === 402 || error.motivo === 'deepseek_presupuesto') {
       const p = error.presupuesto || {};
+      if (p.motivo === 'sin_saldo') {
+        return {
+          titulo: 'Respaldo de pago agotado',
+          mensaje:
+            'La cuenta de DeepSeek no tiene saldo suficiente. Hasta que recargues, solo se usará Gemini.',
+        };
+      }
       return {
-        titulo: 'Respaldo de pago agotado',
-        mensaje: `El respaldo de pago ha alcanzado el límite de ${
-          p.maxUsd ?? '2,15'
-        } USD (gastado: ${
-          p.gastadoUsd ?? '?'
-        } USD). Hasta que amplíes el presupuesto o recargues saldo, solo se usará Gemini.`,
+        titulo: 'Límite diario del respaldo',
+        mensaje: `El respaldo de pago ha alcanzado el límite diario de ${
+          p.maxEurDia ?? 3
+        } EUR (gastado hoy: ${
+          p.gastadoEurHoy ?? '?'
+        } EUR). Se reinicia a medianoche${
+          p.zonaHoraria ? ` (${p.zonaHoraria})` : ''
+        }; mientras tanto solo se usará Gemini.`,
       };
     }
 

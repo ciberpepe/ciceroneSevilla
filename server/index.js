@@ -1707,9 +1707,13 @@ app.post('/api/cronica', async (req, res) => {
     // romper el servidor; Gemini sigue disponible.
     if (error?.code === 'DEEPSEEK_PRESUPUESTO' || error?.motivo === 'deepseek_presupuesto') {
       const presupuesto = error?.presupuesto || estadoPresupuestoDeepSeek();
+      const mensaje =
+        presupuesto.motivo === 'sin_saldo'
+          ? 'La cuenta de DeepSeek no tiene saldo suficiente. Hasta que recargues, solo se usará Gemini.'
+          : `El respaldo de pago ha alcanzado el límite diario de ${presupuesto.maxEurDia} EUR (gastado hoy: ${presupuesto.gastadoEurHoy} EUR). Se reinicia a medianoche (${presupuesto.zonaHoraria || 'Europe/Madrid'}); mientras tanto solo se usará Gemini.`;
       res.set('Retry-After', '60');
       return res.status(402).json({
-        error: `El respaldo de pago ha alcanzado el límite de ${presupuesto.maxUsd} USD (gastado: ${presupuesto.gastadoUsd} USD). Hasta que amplíes el presupuesto o recargues saldo, solo se usará Gemini.`,
+        error: mensaje,
         motivo: 'deepseek_presupuesto',
         presupuesto,
       });
@@ -2635,12 +2639,19 @@ app.get('/api/salud', (req, res) => {
     deepseek: ds.configurado ? 'configurada' : 'no_configurada',
     deepseekModelo: ds.configurado ? ds.modelo : null,
     deepseekPresupuesto: {
-      maxUsd: ds.maxUsd,
-      gastadoUsd: ds.gastadoUsd,
+      moneda: ds.moneda,
+      maxEurDia: ds.maxEurDia,
+      gastadoEurHoy: ds.gastadoEurHoy,
       porcentaje: ds.porcentaje,
       bloqueado: ds.bloqueado,
       motivo: ds.motivo,
-      llamadas: ds.llamadas,
+      dia: ds.dia,
+      zonaHoraria: ds.zonaHoraria,
+      llamadasHoy: ds.llamadasHoy,
+      llamadasTotales: ds.llamadasTotales,
+      costeUsdTotal: ds.costeUsdTotal,
+      costeEurTotal: ds.costeEurTotal,
+      tipoCambioUsdEur: ds.tipoCambioUsdEur,
     },
   });
 });
